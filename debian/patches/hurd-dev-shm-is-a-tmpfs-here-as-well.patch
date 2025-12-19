@@ -12,10 +12,10 @@ Signed-off-by: Ferenc Wágner <wferi@debian.org>
  2 files changed, 3 insertions(+), 3 deletions(-)
 
 diff --git a/lib/ipc_setup.c b/lib/ipc_setup.c
-index c144a5e..b042b57 100644
+index ad9252b..39524ff 100644
 --- a/lib/ipc_setup.c
 +++ b/lib/ipc_setup.c
-@@ -656,7 +656,7 @@ handle_new_connection(struct qb_ipcs_service *s,
+@@ -689,7 +689,7 @@ handle_new_connection(struct qb_ipcs_service *s,
  
  	memset(&response, 0, sizeof(response));
  
@@ -24,7 +24,7 @@ index c144a5e..b042b57 100644
  	desc_len = snprintf(c->description, CONNECTION_DESCRIPTION - sizeof suffix,
  			    "/dev/shm/qb-%d-%d-%d-XXXXXX", s->pid, ugp->pid, c->setup.u.us.sock);
  	if (desc_len < 0) {
-@@ -917,7 +917,7 @@ retry_accept:
+@@ -961,7 +961,7 @@ retry_accept:
  
  void remove_tempdir(const char *name)
  {
@@ -34,10 +34,10 @@ index c144a5e..b042b57 100644
  	char *slash = strrchr(name, '/');
  
 diff --git a/lib/unix.c b/lib/unix.c
-index 2fb53d0..05a92b2 100644
+index dfbf53e..443f158 100644
 --- a/lib/unix.c
 +++ b/lib/unix.c
-@@ -85,7 +85,7 @@ qb_sys_mmap_file_open(char *path, const char *file, size_t bytes,
+@@ -126,7 +126,7 @@ qb_sys_mmap_file_open(char *path, const char *file, size_t bytes,
  	if (is_absolute) {
  		(void)strlcpy(path, file, PATH_MAX);
  	} else {

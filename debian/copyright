@@ -4,7 +4,7 @@ Upstream-Contact: users@clusterlabs.org
 Source: https://github.com/ClusterLabs/libqb/releases
 
 Files: *
-Copyright: 2006-2020, Red Hat, Inc.
+Copyright: 2006-2025, Red Hat, Inc.
 License: LGPL-2.1+
 
 Files: debian/*
@@ -13,7 +13,7 @@ Copyright: 2012-2015 Debian-HA Maintainers
            2014-2015 Anibal Monsalve Salazar <anibal@debian.org>
                 2015 Richard B Winters <rik@mmogp.com>
 		2015 Adrian Vondendriesch <adrian.vondendriesch@credativ.de>
-	   2015-2020 Ferenc Wágner <wferi@debian.org>
+	   2015-2025 Ferenc Wágner <wferi@debian.org>
 License: LGPL-2.1+
 
 Files: build-aux/git-version-gen

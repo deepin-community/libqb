@@ -9,12 +9,16 @@ export DEB_LDFLAGS_MAINT_APPEND=-Wl,-z,defs
 # verbose testsuite results (#754692)
 export VERBOSE=1
 
+ifneq ($(wildcard /usr/include/systemd/sd-journal.h),)
+enable-systemd-journal=--enable-systemd-journal
+endif
+
 %:
 	dh $@
 
 override_dh_auto_configure:
 	dh_auto_configure -- \
-		--enable-systemd-journal \
+		$(enable-systemd-journal) \
 		--with-socket-dir=/tmp \
 		--disable-static
 
@@ -26,6 +30,3 @@ override_dh_auto_install:
 
 override_dh_installdocs:
 	dh_installdocs -A README.markdown
-
-override_dh_missing:
-	dh_missing --fail-missing

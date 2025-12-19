@@ -76,7 +76,9 @@ expire_the_timers(struct qb_loop_source *s, int32_t ms_timeout)
 {
 	struct qb_timer_source *ts = (struct qb_timer_source *)s;
 	expired_timers = 0;
-	timerlist_expire(&ts->timerlist);
+	if (timerlist_expire(&ts->timerlist) != 0) {
+		qb_util_log(LOG_ERR, "timerlist_expire failed");
+	}
 	return expired_timers;
 }
 
@@ -115,6 +117,8 @@ qb_loop_timer_destroy(struct qb_loop *l)
 {
 	struct qb_timer_source *my_src =
 	    (struct qb_timer_source *)l->timer_source;
+
+	timerlist_destroy(&my_src->timerlist);
 	qb_array_free(my_src->timers);
 	free(l->timer_source);
 }
@@ -183,6 +187,7 @@ qb_loop_timer_add(struct qb_loop * lp,
 	struct qb_loop_timer *t;
 	struct qb_timer_source *my_src;
 	int32_t i;
+	int res;
 	struct qb_loop *l = lp;
 
 	if (l == NULL) {
@@ -194,8 +199,8 @@ qb_loop_timer_add(struct qb_loop * lp,
 	}
 	my_src = (struct qb_timer_source *)l->timer_source;
 
-	if (pthread_mutex_lock(&my_src->lock)) {
-		return -errno;
+	if ( (res=pthread_mutex_lock(&my_src->lock))) {
+		return -res;
 	}
 	i = _get_empty_array_position_(my_src);
 	assert(qb_array_index(my_src->timers, i, (void **)&t) >= 0);
@@ -263,7 +268,9 @@ qb_loop_timer_del(struct qb_loop * lp, qb_loop_timer_handle th)
 	}
 
 	if (t->timerlist_handle) {
-		timerlist_del(&s->timerlist, t->timerlist_handle);
+		if (timerlist_del(&s->timerlist, t->timerlist_handle) != 0) {
+			qb_util_log(LOG_ERR, "Could not delete timer from timerlist");
+		}
 	}
 	t->state = QB_POLL_ENTRY_EMPTY;
 	return 0;
@@ -319,10 +326,11 @@ qb_loop_timer_expire_time_remaining(struct qb_loop * lp, qb_loop_timer_handle th
 	if (res != 0) {
 		return 0;
 	}
+	if (t->state != QB_POLL_ENTRY_ACTIVE) {
+		return 0;
+	}
 
 	struct timerlist_timer *timer = (struct timerlist_timer *)t->timerlist_handle;
-
-
 	if (timer->is_absolute_timer) {
 		current_ns = qb_util_nano_from_epoch_get();
 	}
@@ -330,12 +338,6 @@ qb_loop_timer_expire_time_remaining(struct qb_loop * lp, qb_loop_timer_handle th
 		current_ns = qb_util_nano_current_get();
 	}
 	uint64_t timer_ns = timerlist_expire_time(&s->timerlist, t->timerlist_handle);
-	/* since time estimation is racy by nature, I'll try to check the state late,
-	 * and try to understand that no matter what, the timer might have expired in the mean time
-	 */
-	if (t->state != QB_POLL_ENTRY_ACTIVE) {
-		return 0;
-	}
 	if (timer_ns < current_ns) {
 		return 0; // respect the "expired" contract
 	}

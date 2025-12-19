@@ -1,3 +1,72 @@
+libqb (2.0.9-1) unstable; urgency=medium
+
+  * [f3a6678] New upstream release (2.0.9)
+  * [4f8efd6] Remove upstreamed patch, refresh the rest
+  * [ee65590] Update Standards-Version to 4.7.2 (no changes required)
+  * [5b426e7] Transition our autopkgtest to pkgconf
+  * [157e0b8] Simplify Salsa CI configuration
+  * [6c784cb] New blhc invocation method requires extra quoting.
+    Since Salsa CI commit 891bc54894db47f58c963964ec795c33ddc5f853 blhc is
+    invoked through a shell exec command inside double quotes, so our
+    backslashes need extra protection to survive into the argument value.
+  * [ba5d125] New patch: Restore example ipcserver address
+  * [b47188c] Update copyright years
+
+ -- Ferenc Wágner <wferi@debian.org>  Sat, 04 Oct 2025 23:00:22 +0200
+
+libqb (2.0.8-2) unstable; urgency=medium
+
+  * [ca9bf88] Add procps build dependency for resources.test
+  * [caff268] pkgconf superseded pkg-config
+  * [c236609] Drop libqb-tools Breaks+Replaces libqb-dev<<2, even oldstable has
+    2.0.3-1
+  * [e104866] Update Standards-Version to 4.7.0 (no changes required)
+  * [ac0649b] strlcpy and strlcat were added to the GNU C Library version 2.38
+    (Closes: #1071327)
+
+ -- Ferenc Wágner <wferi@debian.org>  Sat, 18 May 2024 16:25:59 +0200
+
+libqb (2.0.8-1) unstable; urgency=medium
+
+  * [6811dc0] New upstream release (2.0.8)
+  * [d20a303] Let doxygen2man build on Hurd
+
+ -- Ferenc Wágner <wferi@debian.org>  Fri, 21 Jul 2023 21:28:49 +0200
+
+libqb (2.0.7-1) unstable; urgency=medium
+
+  * [3fd176d] New upstream release (2.0.7)
+  * [833146c] Refresh our patches
+
+ -- Ferenc Wágner <wferi@debian.org>  Sun, 16 Jul 2023 11:54:25 +0200
+
+libqb (2.0.6-2) unstable; urgency=medium
+
+  * [ccb689c] Work around lazy loading of GitHub release pages
+  * [c8ac54c] Update Standards-Version to 4.6.2 (no changes required)
+
+ -- Ferenc Wágner <wferi@debian.org>  Mon, 02 Jan 2023 15:33:36 +0100
+
+libqb (2.0.6-1) unstable; urgency=medium
+
+  * [c547ac9] Enable systemd journal support on Linux only (Closes: #1001473)
+  * [a89d06e] New upstream release (2.0.6)
+  * [999c286] Refresh our patches
+  * [e8281a0] Acknowledge new symbols (introduced in 2.0.5)
+  * [9fba415] Update Standards-Version to 4.6.1 (no changes required)
+  * [a36f83e] Switch to Debhelper compatibility level 13
+
+ -- Ferenc Wágner <wferi@debian.org>  Thu, 26 May 2022 19:05:10 +0200
+
+libqb (2.0.4-1) unstable; urgency=medium
+
+  * [8e4f95a] New upstream signing key: 0x08C81B2C6CE95CA7
+  * [a192326] New upstream release (2.0.4)
+  * [27aa24a] Update our patches
+  * [f39240a] Update Standards-Version to 4.6.0 (no changes required)
+
+ -- Ferenc Wágner <wferi@debian.org>  Sun, 21 Nov 2021 13:43:55 +0100
+
 libqb (2.0.3-1) unstable; urgency=medium
 
   * [f0b428b] New upstream release (2.0.3)

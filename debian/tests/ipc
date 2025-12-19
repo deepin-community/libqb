@@ -2,17 +2,17 @@
 
 DEB_HOST_GNU_TYPE=$(dpkg-architecture -q DEB_HOST_GNU_TYPE)
 CC=$DEB_HOST_GNU_TYPE-gcc
-PKG_CONFIG=$DEB_HOST_GNU_TYPE-pkg-config
+PKGCONF=$DEB_HOST_GNU_TYPE-pkgconf
 
 cd examples
 # the os_base.h in-tree header includes inttypes.h for the examples
 ln -sf /usr/include/inttypes.h os_base.h # -f to enable repeated runs
-$CC $($PKG_CONFIG --cflags libqb) \
+$CC $($PKGCONF --cflags libqb) \
     -o ipcserver ipcserver.c \
-    $($PKG_CONFIG --libs libqb)
-$CC $($PKG_CONFIG --cflags libqb) \
+    $($PKGCONF --libs libqb)
+$CC $($PKGCONF --cflags libqb) \
     -o ipcclient ipcclient.c \
-    $($PKG_CONFIG --libs libqb)
+    $($PKGCONF --libs libqb)
 
 OUT="${AUTOPKGTEST_ARTIFACTS:-.}/out.txt"
 ERR="${AUTOPKGTEST_ARTIFACTS:-.}/err.txt"

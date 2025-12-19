@@ -1,3 +1,417 @@
+2025-09-16  Fabio M. Di Nitto  <fdinitto@redhat.com>
+
+	ipc: fix clang build on openindiana
+
+2025-07-31  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	Solaris port (#504)
+	and a few misc bug fixes
+
+	Skiplist casts from OpenIndiana project (#503)
+
+2025-06-25  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	Check returns from setsockopt() calls (#498)
+	Also, fix doxygen comment for qb_util_timespec_from_epoch_get()
+
+2024-08-28  Stanisław Pitucha  <git@viraptor.info>
+
+	Add fdatasync declaration on darwin (#496)
+
+2024-05-18  wferi  <wferi@debian.org>
+
+	doxygen2man: Fix typos and inconsistencies in help text (#497)
+
+2024-01-31  Ken Gaillot  <kgaillot@redhat.com>
+
+	Make some logs less noisy (#495)
+	* log: lower IPC connection issues to info level
+	... in handle_new_connection(). The caller has better context for whether a
+	problem merits a warning or error, and the function's return code is
+	sufficiently descriptive to do so. Some problems may be expected or able to be
+	worked around.
+	For example, Pacemaker's crm_mon attempts to contact pacemakerd IPC. On a
+	Pacemaker Remote node, that IPC will be unavailable, and crm_mon can check the
+	libqb return code to detect and handle that situation gracefully.
+	* log: lower some ringbuffer debug messages to trace level
+	They're rather noisy, with every shm-based IPC connection generating multiple
+	obscure messages like:
+	  debug: shm size:1048589; real_size:1052672; rb->word_size:263168
+	and every disconnect generating the rather unhelpful:
+	  debug: qb_ipcc_disconnect()
+	along with multiple messages like:
+	  debug: Closing ringbuffer: /dev/shm/qb-10986-11014-34-26VRvs/qb-request-cmap-header
+	All of these seem appropriate to trace level.
+
+2023-11-20  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	doxygen2man: Include libxml/parser.h (#494)
+	This seems to be needed for newer versions of libxml
+	but shouldn't break older ones (CI to confirm!)
+
+2023-11-15  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	tests: Fix shebang on ipc_sock_test (#493)
+
+	Change assert in ringbuffer to a return code (#492)
+	Why just this one?
+	There are LOADS of asserts in libqb, some are OK and some may be
+	overkill. This one in particular is causing CI failures
+	and so annoys me more than the rest.
+
+2023-07-21  Christine Caulfield  <ccaulfie@redhat.com>
+
+	Update library version for 2.0.8
+
+2023-07-20  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	log: fix potential overflow with long log messages (#490)
+	qb_vsnprintf_serialize was called with 'max_size' as the
+	limiting number for the length of the formatted log
+	message. But the buffer also needs to contain the
+	log header (given by 'actual_size'), so we now pass
+	't->max_line_length' as the maximum length of the
+	formatted log message to limit space to the actual
+	bytes left
+	Also added error checks to the blackbox calls at
+	the end of the test, as these now provide a proper
+	test that the BB is functioning. Before they were
+	masking failures.
+
+2023-06-10  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	test - fix test dependancies (#489)
+	Fix a ridiculous thinko in the test deps for -j
+
+2023-06-07  Christine Caulfield  <ccaulfie@redhat.com>
+
+	Update -version info for 2.0.7
+
+2023-06-07  Jan Friesse  <jfriesse@redhat.com>
+
+	spec: Migrate to SPDX license (#487)
+	Both Fedora and openSUSE now recommends to use SPDX shortname format
+	for License.
+
+2023-06-05  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	blackbox: fix potential overlow/memory corruption (#486)
+	if the message was too long, then msg_len was added to the
+	buffer size twice, thus causing potential data corruption
+	(seen VERY rarely in the CI test - or, at least, I think it was
+	this).
+	Also fix a double close() spotted by gcc13's -fanalyzer
+
+2023-05-26  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	tests: allow -j to work (#485)
+	build: fix several issues with building tests
+	- MAINTAINERCLEANFILES should not rely on conditionals
+	  that could or could not clean files.
+	- EXTRA_DIST should not rely on conditonals that could
+	  or could not add files to the final tarball.
+	  sources should always ship.
+	- CLEANFILES should not rely on conditionals as
+	  ./configure can be done in between builds leaving
+	  stray files around.
+	- (cosmetic) move distclean-local: target with clean-local.
+	- drop old ipc_sock.test, start.test and resources.test
+	  shell files.
+	- fix make distcheck -j:
+	  - stop shipping or not shipping libstat_wrapper.so.
+	    libtool will only generate the .so when installing
+	    a shared library (--enable-install-tests).
+	  - make libstat_wrapper a module in a similar fashion
+	    of _failure_injection.
+	  - build ipc_sock.test in a similar fashion as ipc.test
+	    and link as module _libstat_wrapper.la.
+	    this solves multiple issues of having the binary
+	    in the final test builddir, no need to detect if
+	    libstat_wrapper.so is installed or not and workaround
+	    libtool different linking methods for inst vs noinst
+	    libraries.
+	- fix ipc.test linking with GLIB that should not be
+	  dependent on HAVE_FAILURE_INJECTION.
+	Run tests in parallel with dependancies
+	Make sure the two IPC tests use different socket names
+	Shortedn some names so they fit with the new ipc-names
+	remove ipc-test-name-sock
+	Fix resources.test now that ipc_sock is being run properly
+
+2023-03-23  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	test: Remove gnu/lib-names.h from libstat_wrapper.c (#482)
+	It doesn't appear to be needed!
+
+2023-03-23  wferi  <wferi@debian.org>
+
+	strlcpy: avoid compiler warning from strncpy (#473)
+	Otherwise GCC complains about ‘__builtin_strncpy’ specified bound
+	depends on the length of the source argument.
+
+2023-03-23  Fabrice Fontaine  <fontaine.fabrice@gmail.com>
+
+	Add --disable-tests option (#475)
+	Add --disable-tests to allow the user to disable tests. As a
+	side-effect, this will avoid the following build failure when check is
+	found:
+	libstat_wrapper.c:11:10: fatal error: gnu/lib-names.h: No such file or directory
+	   11 | #include <gnu/lib-names.h>
+	      |          ^~~~~~~~~~~~~~~~~
+	This build failure is raised since version 2.0.5 and
+	https://github.com/ClusterLabs/libqb/commit/78df90b180740712d0c90b6d982b78241cc99d72
+	Fixes:
+	 - http://autobuild.buildroot.org/results/450cfc36d4fd6dc71c138bec45f05b5a2d92a08d
+
+2023-03-23  wferi  <wferi@debian.org>
+
+	m4/ax_pthread.m4: update to latest upstream version (serial 31) (#472)
+	To avoid the warning: $as_echo is obsolete message.
+
+2023-01-06  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	tests: Close race condition in check_loop (#480)
+	Start the "check_time_left" timer before the "stop_job" timer so
+	that we can be sure that it exists when "check_time_left" is run.
+
+2023-01-05  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	timer: Move state check to before time check (#479)
+	A timer in QB_POLL_ENTRY_JOBLIST doesn't necessarily
+	have a t->timerlist_handle so that deref can segv. Also
+	the comment assumes the timers are threaded - which as we have
+	decided is definitely not true. So it's safe to move the check
+	earlier.
+	In the tests, I've adjusted the timeouts so that they definitely
+	happen at different times. On some architectures they can fire
+	concurrently and in the wrong order.
+
+2022-11-25  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	ipc: Retry receiving credentials if the the message is short (#476)
+	ipc: Retry receiving credentials if the the message is short
+	rhbz#2111711 refers
+
+2022-10-31  growdu  <1819770177@qq.com>
+
+	add simplified chinese readme (#474)
+
+2022-08-17  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	lib: Fix some small bugs spotted by newest covscan (#471)
+	* lib: Fix some small bugs spotted by newest covscan
+
+2022-07-27  Jan Friesse  <jfriesse@redhat.com>
+
+	configure: Modernize configure.ac a bit (#470)
+	... to make 2.71 happy. Also increase minimum version to 2.69 (10 years
+	old version so should be compatible enough).
+
+2022-07-07  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	tests: Fix tests on FreeBSD-devel (#469)
+	FreeBSD-devel can allocate more space than requested which causes
+	the check to fail. So check for >= allocated rather than ==
+
+2022-06-16  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	doxygen2man: Fix function parameter alignment (#468)
+	Also, prevent truncation of parameter descriptions in the
+	body of the man page due to strtok() usage.
+
+	tests: cleanup the last of the empty directories (#467)
+	This should, FINALLY, allow the libqb tests to run
+	and properly cleanup up after themselves.
+
+2022-06-08  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	tests: Make ipc test more portable (#466)
+	fix a couple of errors reported by covscan
+	1. /usr/lib64/libqb/tests/resources.test:8:34: warning[SC2039]: In POSIX sh, UID is undefined.
+	1. /usr/lib64/libqb/tests/resources.test:8:30: warning[SC2166]: Prefer [ p ] && [ q ] as [ p -a q ] is not well defined.
+	1. /usr/lib64/libqb/tests/ipc_sock.test:10:34: warning[SC2039]: In POSIX sh, UID is undefined.
+	1. /usr/lib64/libqb/tests/ipc_sock.test:10:30: warning[SC2166]: Prefer [ p ] && [ q ] as [ p -a q ] is not well defined.
+
+2022-03-23  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	test: Include ipc_sock.test in the libqb-tests rpm (#463)
+	...but don't run it unless we are root
+
+2022-03-21  Christine Caulfield  <ccaulfie@redhat.com>
+
+	Bump version for 2.0.5 release
+
+2022-03-21  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	tests: Run IPC with use-filesystem-sockets active (#455)
+	* tests: Run IPC with use-filesystem-sockets active
+	Provide an LD_PRELOAD library that simulates the presence
+	of /etc/libqb/use-filesystem-sockets so that we can test
+	that functionality without actually having the file on
+	the system and affecting everything else running on the
+	box.
+	* use $() rather than ``
+	* Cope with spaces in directory names
+	* Docs: quote DOXYGEN2MAN in Makefile.am rather than configure.ac
+
+2022-03-18  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	blackbox: Sanitize items read from the blackbox header (#438)
+	covscan complained we don't check the blackbox header when
+	reading it in. (quite reasonably)
+	Note that we still get a covscan error for ->shared_data, but that's
+	really impossible to verify in the read routine, so I'll leave the
+	covscan waiver to handle that.
+
+	test: Clean /dev/shm a bit better (#459)
+	* test: Clean /dev/shm a bit better
+	This isn't perfect, but it does tidy more of /dev/shm than
+	previously. Because some of the tests leave empty directories
+	we have no way of telling (in resources.test) whether they
+	belong to this test run, another test run, or a running
+	application.
+
+2022-03-17  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	unix: Don't fail on FreeBSD running ZFS (#461)
+	* unix: Don't fail on FreeBSD running ZFS
+	ZFS doesn't support posix_fallocate() so libqb IPC or RB would
+	always fail with EINVAL.
+	As there seems to be no prospect of a more useful return code,
+	trap it in a QB_BSD #ifdef. That way if we do have actual errors
+	in the posix_fallocate() call the Linux tests should still find them.
+	Also, stick a small sleep in the test_ipc_disconnect_after_created
+	test to allow the server to shutdown before killing it with SIGTERM
+	and causing a test failure. all the other uses of it seem to have this
+	sleep!
+
+2022-03-03  Christine Caulfield  <ccaulfie@redhat.com>
+
+	ipcc: Fix errno returned from qb_ipcc_connect
+	The errno value from qb_ipcc_connect was incorrectly negated
+	when I introduced qb_ipcc_async_connect()
+
+2022-02-14  Ken Gaillot  <kgaillot@redhat.com>
+
+	util: reimplement time functions as a series of fallbacks
+	Previously, when clock_gettime() was available, the time functions would use
+	that (regardless of success or failure), otherwise they would use
+	gettimeofday() if available.
+	Now, the functions first try clock_gettime() if available, but if that is
+	unavailable or fails, they then try gettimeofday() if available, but if that is
+	not available or fails, they try time().
+
+	util: use HAVE_GETTIMEOFDAY where appropriate
+	configure.ac already defined HAVE_GETTIMEOFDAY, but the uses of gettimeofday()
+	weren't guarded by it. It obviously doesn't matter on any currently supported
+	platforms, but it will be needed for planned changes.
+
+	util: drop HAVE_CLOCK_GETRES_MONOTONIC configure constant
+	It doesn't provide a significant benefit over just trying the call.
+	It was added by 6bd3f086 for Hurd support.
+
+	util: add constant for which realtime clock to use
+	... to reduce code duplication and improve readability
+
+	util: refactor so ifdef's are withing each time-related function
+	The time-related functions have two implementations, one if clock_gettime() is
+	available and the other if not.
+	Previously, there was one big ifdef-else with the clock_gettime()
+	implementation of each function followed by the other implementation of each
+	function.
+	With this commit, each function is defined once, with an ifdef-else inside it
+	with the two implementations of that function. For ease of review, no other
+	code changes are made, but the intent will become obvious with later changes.
+
+2022-02-02  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	Bring the INSTALL guide up-to-date (#456)
+
+2022-01-19  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	Tidy some scripts (#454)
+	* Tidy some scripts
+	Errors reported by Centos covscan
+	I changed %N to %s as BSD's date command doesn't support %N.
+	Seconds + PID should be enough ....
+	* Shrink the name of the dlock tests as they cause random failures
+	When the PID numbers get big, the socket name overflows the allowed
+	limit
+	* Increase timeout of thread check.
+	It's been seen to time out too early and fail the tests
+
+2022-01-14  Jakub Jankowski  <shasta@toxcorp.com>
+
+	Retry if posix_fallocate is interrupted with EINTR (#453)
+	Every now and then Pacemaker reports errors:
+	  (pcmk__new_client)        debug: New IPC client 3efdbecf-c2d9-44bc-b4a6-9bcd48021ba1 for PID 27492 with uid 0 and gid 0
+	  (handle_new_connection)   debug: IPC credentials authenticated (/dev/shm/qb-7271-27492-12-hfPbKY/qb)
+	  (qb_ipcs_shm_connect)     debug: connecting to client [27492]
+	  (qb_rb_open_2)    debug: shm size:524301; real_size:528384; rb->word_size:132096
+	  (qb_rb_open_2)    debug: shm size:524301; real_size:528384; rb->word_size:132096
+	  (qb_sys_mmap_file_open)   error: couldn't allocate file /dev/shm/qb-7271-27492-12-hfPbKY/qb-event-cib_rw-data: Interrupted system call (4)
+	  (qb_rb_open_2)    error: couldn't create file for mmap
+	  (qb_ipcs_shm_rb_open)     error: qb_rb_open:/dev/shm/qb-7271-27492-12-hfPbKY/qb-event-cib_rw: Interrupted system call (4)
+	  (qb_rb_close_helper)      debug: Free'ing ringbuffer: /dev/shm/qb-7271-27492-12-hfPbKY/qb-response-cib_rw-header
+	  (qb_rb_close_helper)      debug: Free'ing ringbuffer: /dev/shm/qb-7271-27492-12-hfPbKY/qb-request-cib_rw-header
+	  (qb_ipcs_shm_connect)     error: shm connection FAILED: Interrupted system call (4)
+	  (handle_new_connection)   error: Error in connection setup (/dev/shm/qb-7271-27492-12-hfPbKY/qb): Interrupted system call (4)
+	While it probably might be addressed in Pacemaker code, a simple retry
+	loop in case posix_fallocate(3) returns EINTR seems to be a decent
+	workaround.
+	Fixes: #451
+	Reviewed-by: Christine Caulfield <ccaulfie@redhat.com>
+
+2022-01-05  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	ipcc: Add an async connect API (#450)
+
+2021-11-12  Christine Caulfield  <ccaulfie@redhat.com>
+
+	Bump library version for v2.0.4
+
+2021-11-10  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	poll: Don't log in a signal handler (#447)
+	qb_log calls malloc() and probably many other non-signal-safe
+	functions, so don't call it in the signal handler.
+	Thanks to Honza for spotting this
+
+2021-08-11  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	Fix pthread returns (#444)
+	pthread calls do not set errno, they return the error directly
+
+2021-07-01  Chrissie Caulfield  <ccaulfie@redhat.com>
+
+	doxygen2man: print structure descriptions (#443)
+	* doxygen2man: print structure descriptions
+	* get rid of double-cast as it doesn't seem to do anything
+
+2021-03-18  Jan Friesse  <jfriesse@gmail.com>
+
+	Implement heap based timer list (#439)
+	* tlist: Add heap based implementation of timer list
+	Previous timer was sorted list implementation of priority queue
+	and very slow when number of timers increased. This is mostly
+	not a problem because usually only few timers are used.
+	But for application where bigger number of timers are needed
+	it may become problem.
+	Solution is to use binary heap based priority queue which is much
+	faster.
+	API is unchanged, just timerlist_destroy is added which should be called
+	to free heap array. This function also destroys mutex (omitted when
+	mutex was added).
+	* tests: Fix check loop mt test
+	test_th was accesed both by main thread and loop_timer thread resulting in
+	failure. Fix is to access test_tht in loop_timer thread.
+	Speed test is adding only 10000 items so it is reasonable
+	fast even with sorted linked list implementation.
+
+2021-03-17  orbea  <orbea@riseup.net>
+
+	build: Fix undefined pthread reference. (#440)
+
 2021-03-03  Christine Caulfield  <ccaulfie@redhat.com>
 
 	release: bump library version for 2.0.3 release

@@ -221,11 +221,15 @@ set_ipc_name(const char *prefix)
 	char process_name[256];
 
 	/* The process-unique part of the IPC name has already been decided
-	 * and stored in the file ipc-test-name.
+	 * and stored in the file IPC_TEST_NAME_FILE
 	 */
-	f = fopen("ipc-test-name", "r");
+	f = fopen(IPC_TEST_NAME_FILE, "r");
 	if (f) {
 		fgets(process_name, sizeof(process_name), f);
+		/* Remove any trailing LF that might be lurking */
+		if (process_name[strlen(process_name)-1] == '\n') {
+		        process_name[strlen(process_name)-1] = '\0';
+		}
 		fclose(f);
 		snprintf(ipc_name, sizeof(ipc_name), "%.44s%s", prefix, process_name);
 	} else {
@@ -710,7 +714,7 @@ s1_connection_created(qb_ipcs_connection_t *c)
 	}
 
 
-	ck_assert_int_eq(max, qb_ipcs_connection_get_buffer_size(c));
+	ck_assert_int_le(max, qb_ipcs_connection_get_buffer_size(c));
 
 }
 
@@ -890,7 +894,7 @@ request_server_exit(void)
 	req_header.size = sizeof(struct qb_ipc_request_header);
 
 	iov[0].iov_len = req_header.size;
-	iov[0].iov_base = &req_header;
+	iov[0].iov_base = (void*)&req_header;
 
 	ck_assert_int_eq(QB_TRUE, qb_ipcc_is_connected(conn));
 
@@ -1007,6 +1011,62 @@ repeat_send:
 	return res;
 }
 
+
+static int32_t
+process_async_connect(int32_t fd, int32_t revents, void *data)
+{
+	qb_loop_t *cl = (qb_loop_t *)data;
+	int res;
+
+	res = qb_ipcc_connect_continue(conn);
+	ck_assert_int_eq(res, 0);
+	qb_loop_stop(cl);
+	return 0;
+}
+static void test_ipc_connect_async(void)
+{
+	struct qb_ipc_request_header req_header;
+	struct qb_ipc_response_header res_header;
+	int32_t res;
+	pid_t pid;
+	uint32_t max_size = MAX_MSG_SIZE;
+	int connect_fd;
+	struct iovec iov[1];
+	static qb_loop_t *cl;
+
+	pid = run_function_in_new_process("server", run_ipc_server, NULL);
+	ck_assert(pid != -1);
+
+	conn = qb_ipcc_connect_async(ipc_name, max_size, &connect_fd);
+	ck_assert(conn != NULL);
+
+	cl = qb_loop_create();
+	res = qb_loop_poll_add(cl, QB_LOOP_MED,
+			 connect_fd, POLLIN,
+			 cl, process_async_connect);
+	ck_assert_int_eq(res, 0);
+	qb_loop_run(cl);
+
+	/* Send some data */
+	req_header.id = IPC_MSG_REQ_TX_RX;
+	req_header.size = sizeof(struct qb_ipc_request_header);
+
+	iov[0].iov_len = req_header.size;
+	iov[0].iov_base = (void*)&req_header;
+
+	res = qb_ipcc_sendv_recv(conn, iov, 1,
+				 &res_header,
+				 sizeof(struct qb_ipc_response_header), 5000);
+
+	ck_assert_int_ge(res, 0);
+
+	request_server_exit();
+	verify_graceful_stop(pid);
+
+
+	qb_ipcc_disconnect(conn);
+}
+
 static void
 test_ipc_txrx_timeout(void)
 {
@@ -1040,7 +1100,7 @@ test_ipc_txrx_timeout(void)
 	req_header.size = sizeof(struct qb_ipc_request_header);
 
 	iov[0].iov_len = req_header.size;
-	iov[0].iov_base = &req_header;
+	iov[0].iov_base = (void*)&req_header;
 
 	res = qb_ipcc_sendv_recv(conn, iov, 1,
 				 &res_header,
@@ -1178,7 +1238,7 @@ test_ipc_exit(void)
 	req_header.size = sizeof(struct qb_ipc_request_header);
 
 	iov[0].iov_len = req_header.size;
-	iov[0].iov_base = &req_header;
+	iov[0].iov_base = (void*)&req_header;
 
 	res = qb_ipcc_sendv_recv(conn, iov, 1,
 				 &res_header,
@@ -1226,6 +1286,7 @@ START_TEST(test_ipc_txrx_shm_timeout)
 }
 END_TEST
 
+
 START_TEST(test_ipc_txrx_us_timeout)
 {
 	qb_enter();
@@ -1236,6 +1297,25 @@ START_TEST(test_ipc_txrx_us_timeout)
 }
 END_TEST
 
+START_TEST(test_ipc_shm_connect_async)
+{
+	qb_enter();
+	ipc_type = QB_IPC_SHM;
+	set_ipc_name(__func__);
+	test_ipc_connect_async();
+	qb_leave();
+}
+END_TEST
+
+START_TEST(test_ipc_us_connect_async)
+{
+	qb_enter();
+	ipc_type = QB_IPC_SOCKET;
+	set_ipc_name(__func__);
+	test_ipc_connect_async();
+	qb_leave();
+}
+END_TEST
 
 START_TEST(test_ipc_txrx_shm_getauth)
 {
@@ -1433,7 +1513,7 @@ count_stress_events(int32_t fd, int32_t revents, void *data)
 			qb_log(LOG_DEBUG, "RECV: %d stress events processed", events_received);
 			if (res != sizeof(giant_event_recv)) {
 				qb_log(LOG_DEBUG, "Unexpected recv size, expected %d got %d",
-					res, sizeof(giant_event_recv));
+				       sizeof(giant_event_recv), res);
 
 				ck_assert_int_eq(res, sizeof(giant_event_recv));
 			} else if (giant_event_recv.sent_msgs != events_received) {
@@ -1522,15 +1602,18 @@ test_ipc_stress_connections(void)
 	}
 	multiple_connections = QB_FALSE;
 
-	request_server_exit();
-	verify_graceful_stop(pid);
-	qb_ipcc_disconnect(conn);
-
+	/* Re-enable logging here so we get the "Free'ing" message which allows
+	   for resources.test to clear up after us if needed */
 	qb_log_filter_ctl(QB_LOG_STDERR, QB_LOG_FILTER_CLEAR_ALL,
 			  QB_LOG_FILTER_FILE, "*", LOG_TRACE);
 	qb_log_filter_ctl(QB_LOG_STDERR, QB_LOG_FILTER_ADD,
 			  QB_LOG_FILTER_FILE, "*", LOG_TRACE);
 	qb_log_ctl(QB_LOG_STDERR, QB_LOG_CONF_ENABLED, QB_TRUE);
+
+	request_server_exit();
+	qb_ipcc_disconnect(conn);
+	verify_graceful_stop(pid);
+
 }
 
 static void
@@ -1624,7 +1707,7 @@ test_ipc_stress_test(void)
 	ck_assert(conn != NULL);
 
 	real_buf_size = qb_ipcc_get_buffer_size(conn);
-	ck_assert_int_eq(real_buf_size, max_size);
+	ck_assert_int_ge(real_buf_size, max_size);
 
 	qb_log(LOG_DEBUG, "Testing %d iterations of EVENT msg passing.", num_stress_events);
 
@@ -1650,7 +1733,7 @@ test_ipc_stress_test(void)
 	}
 
 	iov[0].iov_len = giant_req.hdr.size;
-	iov[0].iov_base = &giant_req;
+	iov[0].iov_base = (void*)&giant_req;
 	res = qb_ipcc_sendv_recv(conn, iov, 1,
 				 &res_header,
 				 sizeof(struct qb_ipc_response_header), -1);
@@ -1702,7 +1785,7 @@ READY_SIGNALLER(connected_signaller, _)
 	request_server_exit();
 }
 
-START_TEST(test_ipc_dispatch_us_native_prio_dlock)
+START_TEST(test_ipc_us_native_prio_dlock)
 {
 	pid_t server_pid, alphaclient_pid;
 	struct dispatch_data data;
@@ -1741,7 +1824,7 @@ START_TEST(test_ipc_dispatch_us_native_prio_dlock)
 END_TEST
 
 #if HAVE_GLIB
-START_TEST(test_ipc_dispatch_us_glib_prio_dlock)
+START_TEST(test_ipc_us_glib_prio_dlock)
 {
 	pid_t server_pid, alphaclient_pid;
 	struct dispatch_data data;
@@ -1870,7 +1953,7 @@ test_ipc_disconnect_after_created(void)
 	req_header.size = sizeof(struct qb_ipc_request_header);
 
 	iov[0].iov_len = req_header.size;
-	iov[0].iov_base = &req_header;
+	iov[0].iov_base = (void*)&req_header;
 
 	res = qb_ipcc_sendv_recv(conn, iov, 1,
 				 &res_header,
@@ -1883,8 +1966,8 @@ test_ipc_disconnect_after_created(void)
 		ck_assert_int_eq(res, -ENOTCONN);
 	}
 	ck_assert_int_eq(QB_FALSE, qb_ipcc_is_connected(conn));
-
 	qb_ipcc_disconnect(conn);
+	sleep(1); /* Give it time to stop */
 	kill_server(pid);
 }
 
@@ -2037,7 +2120,7 @@ START_TEST(test_ipc_server_perms)
 }
 END_TEST
 
-START_TEST(test_ipc_dispatch_shm_native_prio_dlock)
+START_TEST(test_ipc_disp_shm_native_prio_dlock)
 {
 	pid_t server_pid, alphaclient_pid;
 	struct dispatch_data data;
@@ -2076,7 +2159,7 @@ START_TEST(test_ipc_dispatch_shm_native_prio_dlock)
 END_TEST
 
 #if HAVE_GLIB
-START_TEST(test_ipc_dispatch_shm_glib_prio_dlock)
+START_TEST(test_ipc_disp_shm_glib_prio_dlock)
 {
 	pid_t server_pid, alphaclient_pid;
 	struct dispatch_data data;
@@ -2277,6 +2360,8 @@ make_shm_suite(void)
 	TCase *tc;
 	Suite *s = suite_create("shm");
 
+	add_tcase(s, tc, test_ipc_shm_connect_async, 7);
+
 	add_tcase(s, tc, test_ipc_txrx_shm_getauth, 7);
 	add_tcase(s, tc, test_ipc_txrx_shm_timeout, 28);
 	add_tcase(s, tc, test_ipc_server_fail_shm, 7);
@@ -2291,9 +2376,9 @@ make_shm_suite(void)
 	add_tcase(s, tc, test_ipc_service_ref_count_shm, 9);
 	add_tcase(s, tc, test_ipc_server_perms, 7);
 	add_tcase(s, tc, test_ipc_stress_connections_shm, 3600 /* ? */);
-	add_tcase(s, tc, test_ipc_dispatch_shm_native_prio_dlock, 15);
+	add_tcase(s, tc, test_ipc_disp_shm_native_prio_dlock, 15);
 #if HAVE_GLIB
-	add_tcase(s, tc, test_ipc_dispatch_shm_glib_prio_dlock, 15);
+	add_tcase(s, tc, test_ipc_disp_shm_glib_prio_dlock, 15);
 #endif
 #ifdef HAVE_FAILURE_INJECTION
 	add_tcase(s, tc, test_ipcc_truncate_when_unlink_fails_shm, 8);
@@ -2307,6 +2392,8 @@ make_soc_suite(void)
 {
 	Suite *s = suite_create("socket");
 	TCase *tc;
+
+	add_tcase(s, tc, test_ipc_us_connect_async, 7);
 
 	add_tcase(s, tc, test_ipc_txrx_us_getauth, 7);
 	add_tcase(s, tc, test_ipc_txrx_us_timeout, 28);
@@ -2327,9 +2414,9 @@ make_soc_suite(void)
 	add_tcase(s, tc, test_ipc_disconnect_after_created_us, 9);
 	add_tcase(s, tc, test_ipc_service_ref_count_us, 9);
 	add_tcase(s, tc, test_ipc_stress_connections_us, 3600 /* ? */);
-	add_tcase(s, tc, test_ipc_dispatch_us_native_prio_dlock, 15);
+	add_tcase(s, tc, test_ipc_us_native_prio_dlock, 15);
 #if HAVE_GLIB
-	add_tcase(s, tc, test_ipc_dispatch_us_glib_prio_dlock, 15);
+	add_tcase(s, tc, test_ipc_us_glib_prio_dlock, 15);
 #endif
 
 	return s;

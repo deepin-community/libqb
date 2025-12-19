@@ -3,19 +3,18 @@ Date: Tue, 13 Mar 2018 11:03:06 +0100
 Subject: hurd: the socket tests are expected to fail
 
 ---
- tests/check_ipc.c | 42 +++++++++++++++++++++++++-----------------
- 1 file changed, 25 insertions(+), 17 deletions(-)
+ tests/check_ipc.c | 43 +++++++++++++++++++++++++------------------
+ 1 file changed, 25 insertions(+), 18 deletions(-)
 
 diff --git a/tests/check_ipc.c b/tests/check_ipc.c
-index 1960b74..2700cb8 100644
+index 7403771..ecfab9c 100644
 --- a/tests/check_ipc.c
 +++ b/tests/check_ipc.c
-@@ -2315,28 +2315,36 @@ make_soc_suite(void)
+@@ -2399,30 +2399,37 @@ make_soc_suite(void)
  	Suite *s = suite_create("socket");
  	TCase *tc;
  
--	add_tcase(s, tc, test_ipc_txrx_us_getauth, 7);
--	add_tcase(s, tc, test_ipc_txrx_us_timeout, 28);
+-	add_tcase(s, tc, test_ipc_us_connect_async, 7);
 +#undef  add_cond_tcase
 +#ifdef QB_GNU
 +/* SO_SNDBUF isn't implemented in pflocal on Hurd */
@@ -23,7 +22,10 @@ index 1960b74..2700cb8 100644
 +#else
 +#define add_cond_tcase(func, timeout) add_tcase(s, tc, func, timeout)
 +#endif
-+
++	add_cond_tcase(test_ipc_us_connect_async, 7);
+ 
+-	add_tcase(s, tc, test_ipc_txrx_us_getauth, 7);
+-	add_tcase(s, tc, test_ipc_txrx_us_timeout, 28);
 +	add_cond_tcase(test_ipc_txrx_us_getauth, 7);
 +	add_cond_tcase(test_ipc_txrx_us_timeout, 28);
  /* Commented out for the moment as space in /dev/shm on the CI machines
@@ -51,16 +53,16 @@ index 1960b74..2700cb8 100644
 -	add_tcase(s, tc, test_ipc_disconnect_after_created_us, 9);
 -	add_tcase(s, tc, test_ipc_service_ref_count_us, 9);
 -	add_tcase(s, tc, test_ipc_stress_connections_us, 3600 /* ? */);
--	add_tcase(s, tc, test_ipc_dispatch_us_native_prio_dlock, 15);
+-	add_tcase(s, tc, test_ipc_us_native_prio_dlock, 15);
 +	add_cond_tcase(test_ipc_bulk_events_us, 15);
 +	add_cond_tcase(test_ipc_event_on_created_us, 9);
 +	add_cond_tcase(test_ipc_disconnect_after_created_us, 9);
 +	add_cond_tcase(test_ipc_service_ref_count_us, 9);
 +	add_cond_tcase(test_ipc_stress_connections_us, 3600 /* ? */);
-+	add_cond_tcase(test_ipc_dispatch_us_native_prio_dlock, 15);
++	add_cond_tcase(test_ipc_us_native_prio_dlock, 15);
  #if HAVE_GLIB
--	add_tcase(s, tc, test_ipc_dispatch_us_glib_prio_dlock, 15);
-+	add_cond_tcase(test_ipc_dispatch_us_glib_prio_dlock, 15);
+-	add_tcase(s, tc, test_ipc_us_glib_prio_dlock, 15);
++	add_cond_tcase(test_ipc_us_glib_prio_dlock, 15);
  #endif
  
  	return s;

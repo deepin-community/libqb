@@ -334,12 +334,12 @@ qb_rb_close_helper(struct qb_ringbuffer_s * rb, int32_t unlink_it,
 	char *hdr_path = rb->shared_hdr->hdr_path;
 
 	if (unlink_it) {
-		qb_util_log(LOG_DEBUG, "Free'ing ringbuffer: %s", hdr_path);
+		qb_util_log(LOG_TRACE, "Free'ing ringbuffer: %s", hdr_path);
 		if (rb->notifier.destroy_fn) {
 			(void)rb->notifier.destroy_fn(rb->notifier.instance);
 		}
 	} else {
-		qb_util_log(LOG_DEBUG, "Closing ringbuffer: %s", hdr_path);
+		qb_util_log(LOG_TRACE, "Closing ringbuffer: %s", hdr_path);
 		hdr_path = NULL;
 	}
 
@@ -359,7 +359,11 @@ qb_rb_close_helper(struct qb_ringbuffer_s * rb, int32_t unlink_it,
 								   truncate_fallback);
 
 				/* the dirname part is assumed to be the same */
-				assert(!strncmp(dir_path, hdr_path, sep - data_path));
+				if (strncmp(dir_path, hdr_path, sep - data_path)) {
+					qb_util_perror(LOG_DEBUG,
+						       "header path is corrupted: %s", hdr_path);
+					res = -ENXIO;
+				}
 
 				sep = hdr_path + (sep - data_path);
 				/* now, don't touch neither data_path nor hdr_path */

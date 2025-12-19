@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2010,2013 Red Hat, Inc.
+ * Copyright 2010-2024 Red Hat, Inc.
  *
  * Author: Angus Salkeld <asalkeld@redhat.com>
  *
@@ -425,7 +425,7 @@ init_ipc_auth_data(int sock, size_t len)
 	data->msg_recv.msg_control = (void *)data->cmsg_cred;
 	data->msg_recv.msg_controllen = CMSG_SPACE(sizeof(struct ucred));
 #endif
-#ifdef QB_SOLARIS
+#if defined(QB_SOLARIS) && !defined(_XPG4_2)
 	data->msg_recv.msg_accrights = 0;
 	data->msg_recv.msg_accrightslen = 0;
 #else
@@ -433,7 +433,7 @@ init_ipc_auth_data(int sock, size_t len)
 #endif /* QB_SOLARIS */
 
 	data->len = len;
-	data->iov_recv.iov_base = &data->msg;
+	data->iov_recv.iov_base = (void *)&data->msg;
 	data->iov_recv.iov_len = data->len;
 	data->sock = sock;
 
@@ -446,9 +446,7 @@ qb_ipcc_us_setup_connect(struct qb_ipcc_connection *c,
 {
 	int32_t res;
 	struct qb_ipc_connection_request request;
-	struct ipc_auth_data *data;
 #ifdef QB_LINUX
-	int off = 0;
 	int on = 1;
 #endif
 
@@ -457,8 +455,14 @@ qb_ipcc_us_setup_connect(struct qb_ipcc_connection *c,
 		return res;
 	}
 #ifdef QB_LINUX
-	setsockopt(c->setup.u.us.sock, SOL_SOCKET, SO_PASSCRED, &on,
-		   sizeof(on));
+	res = setsockopt(c->setup.u.us.sock, SOL_SOCKET, SO_PASSCRED, &on,
+			 sizeof(on));
+	if (res != 0) {
+		int err = errno;
+		qb_ipcc_us_sock_close(c->setup.u.us.sock);
+		errno = err;
+		return res;
+	}
 #endif
 
 	memset(&request, 0, sizeof(request));
@@ -471,18 +475,46 @@ qb_ipcc_us_setup_connect(struct qb_ipcc_connection *c,
 		return res;
 	}
 
+	/* ... To be continued ... (when the FD is active) */
+	return 0;
+}
+
+#define AUTH_RECV_MAX_RETRIES 10
+#define AUTH_RECV_SLEEP_TIME_US 100
+
+/* Called from ipcc_connect_continue() when async connect socket is active */
+int qb_ipcc_setup_connect_continue(struct qb_ipcc_connection *c, struct qb_ipc_connection_response *r)
+{
+	struct ipc_auth_data *data;
+	int32_t res;
+	int res1;
+	int retry_count = 0;
+#ifdef QB_LINUX
+	int off = 0;
+#endif
 	data = init_ipc_auth_data(c->setup.u.us.sock, sizeof(struct qb_ipc_connection_response));
 	if (data == NULL) {
 		qb_ipcc_us_sock_close(c->setup.u.us.sock);
 		return -ENOMEM;
 	}
-
-	qb_ipc_us_ready(&c->setup, NULL, -1, POLLIN);
+retry:
 	res = qb_ipc_us_recv_msghdr(data);
+	if (res == -EAGAIN && ++retry_count < AUTH_RECV_MAX_RETRIES) {
+		struct timespec ts = {0,  AUTH_RECV_SLEEP_TIME_US*QB_TIME_NS_IN_USEC};
+		struct timespec ts_left = {0, 0};
+		nanosleep(&ts, &ts_left);
+		goto retry;
+	}
 
 #ifdef QB_LINUX
-	setsockopt(c->setup.u.us.sock, SOL_SOCKET, SO_PASSCRED, &off,
-		   sizeof(off));
+	res1 = setsockopt(c->setup.u.us.sock, SOL_SOCKET, SO_PASSCRED, &off,
+			 sizeof(off));
+	if (res1 != 0) {
+		int err = errno;
+		destroy_ipc_auth_data(data);
+		errno = err;
+		return res;
+	}
 #endif
 
 	if (res != data->len) {
@@ -498,6 +530,7 @@ qb_ipcc_us_setup_connect(struct qb_ipcc_connection *c,
 	c->server_pid = data->ugp.pid;
 
 	destroy_ipc_auth_data(data);
+
 	return r->hdr.error;
 }
 
@@ -745,16 +778,15 @@ send_response:
 		qb_ipcs_connection_unref(c);
 	} else {
 		if (res == -EACCES) {
-			qb_util_log(LOG_ERR, "Invalid IPC credentials (%s).",
+			qb_util_log(LOG_INFO, "IPC connection credentials rejected (%s)",
 				    c->description);
 		} else if (res == -EAGAIN) {
-			qb_util_log(LOG_WARNING, "Denied connection, is not ready (%s)",
+			qb_util_log(LOG_INFO, "IPC connection not ready (%s)",
 				    c->description);
 		} else {
-			errno = -res;
-			qb_util_perror(LOG_ERR,
-				       "Error in connection setup (%s)",
+			qb_util_perror(LOG_INFO, "IPC connection setup failed (%s)",
 				       c->description);
+			errno = -res;
 		}
 
 		if (c->state == QB_IPCS_CONNECTION_INACTIVE) {
@@ -774,6 +806,7 @@ process_auth(int32_t fd, int32_t revents, void *d)
 	struct ipc_auth_data *data = (struct ipc_auth_data *) d;
 
 	int32_t res = 0;
+	int res1;
 #ifdef SO_PASSCRED
 	int off = 0;
 #endif
@@ -813,7 +846,13 @@ process_auth(int32_t fd, int32_t revents, void *d)
 
 cleanup_and_return:
 #ifdef SO_PASSCRED
-	setsockopt(data->sock, SOL_SOCKET, SO_PASSCRED, &off, sizeof(off));
+	res1 = setsockopt(data->sock, SOL_SOCKET, SO_PASSCRED, &off, sizeof(off));
+	if (res1 != 0) {
+		int err = errno;
+		close(data->sock);
+		errno = err;
+		return res;
+	}
 #endif
 
 	(void)data->s->poll_fns.dispatch_del(data->sock);
@@ -834,6 +873,7 @@ static void
 qb_ipcs_uc_recv_and_auth(int32_t sock, struct qb_ipcs_service *s)
 {
 	int res = 0;
+	int res1;
 	struct ipc_auth_data *data = NULL;
 #ifdef SO_PASSCRED
 	int on = 1;
@@ -850,7 +890,11 @@ qb_ipcs_uc_recv_and_auth(int32_t sock, struct qb_ipcs_service *s)
 	qb_ipcs_ref(data->s);
 
 #ifdef SO_PASSCRED
-	setsockopt(sock, SOL_SOCKET, SO_PASSCRED, &on, sizeof(on));
+	res1 = setsockopt(sock, SOL_SOCKET, SO_PASSCRED, &on, sizeof(on));
+	if (res1 != 0) {
+		close(sock);
+		return;
+	}
 #endif
 
 	res = s->poll_fns.dispatch_add(s->poll_priority,
