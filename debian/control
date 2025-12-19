@@ -6,13 +6,15 @@ Uploaders:
  Adrian Vondendriesch <adrian.vondendriesch@credativ.de>,
 Build-Depends:
  check,
- debhelper-compat (= 12),
+ debhelper-compat (= 13),
  doxygen,
  libglib2.0-dev,
- libsystemd-dev,
+ libsystemd-dev [linux-any],
  libxml2-dev,
- pkg-config,
-Standards-Version: 4.5.1
+ pkgconf,
+# for resources.test:
+ procps,
+Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Section: libs
 Homepage: https://github.com/clusterlabs/libqb/wiki
@@ -57,10 +59,6 @@ Multi-Arch: no
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
-Breaks:
- libqb-dev (<< 2),
-Replaces:
- libqb-dev (<< 2),
 Section: devel
 Description: high performance client server features library (tools)
  ${S:X-Common-Description}

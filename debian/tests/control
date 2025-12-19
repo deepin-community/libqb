@@ -1,5 +1,5 @@
 Depends: libqb-dev,
  build-essential,
- pkg-config,
+ pkgconf,
 Tests: ipc
 Restrictions: allow-stderr

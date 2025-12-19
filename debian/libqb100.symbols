@@ -37,6 +37,8 @@ libqb.so.100 libqb100 #MINVER#
  qb_ipc_us_sock_error_is_disconnected@Base 2.0.1
  qb_ipcc_auth_get@Base 2.0.2
  qb_ipcc_connect@Base 2.0.1
+ qb_ipcc_connect_async@Base 2.0.5
+ qb_ipcc_connect_continue@Base 2.0.5
  qb_ipcc_context_get@Base 2.0.1
  qb_ipcc_context_set@Base 2.0.1
  qb_ipcc_disconnect@Base 2.0.1
@@ -49,6 +51,7 @@ libqb.so.100 libqb100 #MINVER#
  qb_ipcc_send@Base 2.0.1
  qb_ipcc_sendv@Base 2.0.1
  qb_ipcc_sendv_recv@Base 2.0.1
+ qb_ipcc_setup_connect_continue@Base 2.0.5
  qb_ipcc_shm_connect@Base 2.0.1
  qb_ipcc_us_connect@Base 2.0.1
  qb_ipcc_us_setup_connect@Base 2.0.1
@@ -241,6 +244,4 @@ libqb.so.100 libqb100 #MINVER#
  qb_vsnprintf_deserialize@Base 2.0.1
  qb_vsnprintf_serialize@Base 2.0.1
  remove_tempdir@Base 2.0.1
- strlcat@Base 2.0.1
- strlcpy@Base 2.0.1
  use_filesystem_sockets@Base 2.0.1

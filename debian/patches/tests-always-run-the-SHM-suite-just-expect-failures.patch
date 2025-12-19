@@ -4,8 +4,8 @@ Subject: tests: always run the SHM suite, just expect failures
 
 ---
  tests/check_common.h |  9 +++++++++
- tests/check_ipc.c    | 50 +++++++++++++++++++++++++-------------------------
- 2 files changed, 34 insertions(+), 25 deletions(-)
+ tests/check_ipc.c    | 53 ++++++++++++++++++++++++++--------------------------
+ 2 files changed, 35 insertions(+), 27 deletions(-)
 
 diff --git a/tests/check_common.h b/tests/check_common.h
 index 5f1f536..2347648 100644
@@ -26,13 +26,15 @@ index 5f1f536..2347648 100644
 +
  #endif
 diff --git a/tests/check_ipc.c b/tests/check_ipc.c
-index e8f81f3..1960b74 100644
+index d2d59e6..7403771 100644
 --- a/tests/check_ipc.c
 +++ b/tests/check_ipc.c
-@@ -2277,26 +2277,33 @@ make_shm_suite(void)
+@@ -2360,28 +2360,34 @@ make_shm_suite(void)
  	TCase *tc;
  	Suite *s = suite_create("shm");
  
+-	add_tcase(s, tc, test_ipc_shm_connect_async, 7);
+-
 -	add_tcase(s, tc, test_ipc_txrx_shm_getauth, 7);
 -	add_tcase(s, tc, test_ipc_txrx_shm_timeout, 28);
 -	add_tcase(s, tc, test_ipc_server_fail_shm, 7);
@@ -47,13 +49,14 @@ index e8f81f3..1960b74 100644
 -	add_tcase(s, tc, test_ipc_service_ref_count_shm, 9);
 -	add_tcase(s, tc, test_ipc_server_perms, 7);
 -	add_tcase(s, tc, test_ipc_stress_connections_shm, 3600 /* ? */);
--	add_tcase(s, tc, test_ipc_dispatch_shm_native_prio_dlock, 15);
+-	add_tcase(s, tc, test_ipc_disp_shm_native_prio_dlock, 15);
 +#undef  add_cond_tcase
 +#ifdef DISABLE_IPC_SHM
 +#define add_cond_tcase(func, timeout) add_tcase_xfail(s, tc, func, timeout)
 +#else
 +#define add_cond_tcase(func, timeout) add_tcase(s, tc, func, timeout)
 +#endif
++	add_cond_tcase(test_ipc_shm_connect_async, 7);
 +
 +	add_cond_tcase(test_ipc_txrx_shm_getauth, 7);
 +	add_cond_tcase(test_ipc_txrx_shm_timeout, 28);
@@ -69,10 +72,10 @@ index e8f81f3..1960b74 100644
 +	add_cond_tcase(test_ipc_service_ref_count_shm, 9);
 +	add_cond_tcase(test_ipc_server_perms, 7);
 +	add_cond_tcase(test_ipc_stress_connections_shm, 3600 /* ? */);
-+	add_cond_tcase(test_ipc_dispatch_shm_native_prio_dlock, 15);
++	add_cond_tcase(test_ipc_disp_shm_native_prio_dlock, 15);
  #if HAVE_GLIB
--	add_tcase(s, tc, test_ipc_dispatch_shm_glib_prio_dlock, 15);
-+	add_cond_tcase(test_ipc_dispatch_shm_glib_prio_dlock, 15);
+-	add_tcase(s, tc, test_ipc_disp_shm_glib_prio_dlock, 15);
++	add_cond_tcase(test_ipc_disp_shm_glib_prio_dlock, 15);
  #endif
  #ifdef HAVE_FAILURE_INJECTION
 -	add_tcase(s, tc, test_ipcc_truncate_when_unlink_fails_shm, 8);
@@ -80,7 +83,7 @@ index e8f81f3..1960b74 100644
  #endif
  
  	return s;
-@@ -2341,19 +2348,12 @@ main(void)
+@@ -2428,19 +2434,12 @@ main(void)
  	int32_t number_failed;
  	SRunner *sr;
  	Suite *s;
