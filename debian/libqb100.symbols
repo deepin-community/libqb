@@ -241,6 +241,6 @@ libqb.so.100 libqb100 #MINVER#
  qb_vsnprintf_deserialize@Base 2.0.1
  qb_vsnprintf_serialize@Base 2.0.1
  remove_tempdir@Base 2.0.1
- strlcat@Base 2.0.1
- strlcpy@Base 2.0.1
+#MISSING: 2.0.3-1# strlcat@Base 2.0.1
+#MISSING: 2.0.3-1# strlcpy@Base 2.0.1
  use_filesystem_sockets@Base 2.0.1
