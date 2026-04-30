@@ -1,3 +1,9 @@
+libqb (2.0.3-1deepin1) unstable; urgency=medium
+
+  * fix: missing symbols.
+
+ -- xinpeng.wang <wangxinpeng@uniontech.com>  Thu, 30 Apr 2026 15:28:07 +0800
+
 libqb (2.0.3-1) unstable; urgency=medium
 
   * [f0b428b] New upstream release (2.0.3)
